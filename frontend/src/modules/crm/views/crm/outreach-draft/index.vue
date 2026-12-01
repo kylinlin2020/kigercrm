@@ -7,16 +7,19 @@ import {
   XhFieldLabel,
   XhFieldRoot,
 } from '@xihan-ui/vue'
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { crmOutreachDraftApi } from '@/api/modules/crm/outreach-draft'
 import { CrmOutreachDraftStatus } from '@/api/modules/crm/outreach-draft.types'
 import { XInput } from '~/components'
 import { toast } from '~/composables'
+import { usePermission } from '~/hooks'
 
 defineOptions({ name: 'CrmOutreachDraftPage' })
 
 const { t } = useI18n()
+const { hasPermission } = usePermission()
+const canReview = computed(() => hasPermission('crm_outreach_draft.update'))
 const candidateId = ref('')
 const template = ref('Hi {{FirstName}} at {{CompanyName}}')
 const preview = ref('')
@@ -75,6 +78,8 @@ async function createDraft() {
 }
 
 async function approve(draftId: string) {
+  if (!canReview.value)
+    return
   await act(async () => {
     const updated = await crmOutreachDraftApi.approve(draftId)
     const target = drafts.value.find(item => item.basicId === draftId)
@@ -85,6 +90,8 @@ async function approve(draftId: string) {
 }
 
 async function reject(draftId: string) {
+  if (!canReview.value)
+    return
   if (!reason.value)
     return
   await act(async () => {
@@ -164,10 +171,10 @@ async function reject(draftId: string) {
         <span class="draft-text">{{ item.renderedText }}</span>
         <span>{{ statusLabel(item.status) }}</span>
         <template v-if="item.status === CrmOutreachDraftStatus.Planned">
-          <XhButton variant="outline" :disabled="busy" @click="approve(item.basicId)">
+          <XhButton variant="outline" :disabled="!canReview || busy" @click="approve(item.basicId)">
             <XhButtonLabel>{{ t('crm.outreachDraft.approve') }}</XhButtonLabel>
           </XhButton>
-          <XhButton variant="subtle" :disabled="!reason || busy" @click="reject(item.basicId)">
+          <XhButton variant="subtle" :disabled="!canReview || !reason || busy" @click="reject(item.basicId)">
             <XhButtonLabel>{{ t('crm.outreachDraft.reject') }}</XhButtonLabel>
           </XhButton>
         </template>

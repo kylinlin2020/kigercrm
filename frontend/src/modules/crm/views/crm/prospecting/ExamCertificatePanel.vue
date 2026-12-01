@@ -10,15 +10,19 @@ import {
   XhFieldLabel,
   XhFieldRoot,
 } from '@xihan-ui/vue'
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { crmExamCertificateApi } from '@/api/modules/crm/exam-certificate'
 import { XInput } from '~/components'
 import { toast } from '~/composables'
+import { usePermission } from '~/hooks'
 
 defineOptions({ name: 'CrmExamCertificatePanel' })
 
 const { t } = useI18n()
+const { hasPermission } = usePermission()
+const canIssue = computed(() => hasPermission('crm_prospecting_training.execute'))
+
 const certificates = ref<CrmExamCertificateDto[]>([])
 const attemptId = ref('')
 const verifyNo = ref('')
@@ -43,7 +47,7 @@ async function reload() {
 }
 
 async function issue() {
-  if (!attemptId.value)
+  if (!canIssue.value || !attemptId.value)
     return
   try {
     await crmExamCertificateApi.issue(attemptId.value)
@@ -68,6 +72,8 @@ async function verify() {
 }
 
 async function revoke(certificate: CrmExamCertificateDto) {
+  if (!canIssue.value)
+    return
   try {
     await crmExamCertificateApi.revoke({
       certificateId: certificate.basicId,
@@ -94,7 +100,7 @@ async function revoke(certificate: CrmExamCertificateDto) {
           <XInput v-model:value="attemptId" />
         </XhFieldControl>
       </XhFieldRoot>
-      <XhButton variant="outline" :disabled="!attemptId" @click="issue">
+      <XhButton variant="outline" :disabled="!canIssue || !attemptId" @click="issue">
         <XhButtonLabel>{{ t('crm.prospecting.certIssue') }}</XhButtonLabel>
       </XhButton>
       <XhButton variant="subtle" @click="reload">
@@ -107,7 +113,7 @@ async function revoke(certificate: CrmExamCertificateDto) {
         <strong>{{ certificate.certificateNo }}</strong>
         <span>{{ certificate.score }}/{{ certificate.totalScore }} · {{ statusLabel(certificate.status) }}</span>
         <small>{{ certificate.verificationHash.slice(0, 16) }}…</small>
-        <XhButton v-if="certificate.status === 0" variant="subtle" @click="revoke(certificate)">
+        <XhButton v-if="certificate.status === 0" variant="subtle" :disabled="!canIssue" @click="revoke(certificate)">
           <XhButtonLabel>{{ t('crm.prospecting.certRevoke') }}</XhButtonLabel>
         </XhButton>
       </li>

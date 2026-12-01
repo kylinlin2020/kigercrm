@@ -7,15 +7,18 @@ import {
   XhFieldLabel,
   XhFieldRoot,
 } from '@xihan-ui/vue'
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { crmCustomerPoolApi } from '@/api/modules/crm/customer-pool'
 import { XInput } from '~/components'
 import { toast } from '~/composables'
+import { usePermission } from '~/hooks'
 
 defineOptions({ name: 'CrmCustomerPoolPage' })
 
 const { t } = useI18n()
+const { hasPermission } = usePermission()
+const canManage = computed(() => hasPermission('crm_customer_pool.execute'))
 const available = ref<CrmCustomerPoolEntryDto[]>([])
 const mine = ref<CrmCustomerPoolEntryDto[]>([])
 const customerId = ref('')
@@ -36,6 +39,8 @@ async function reload() {
 }
 
 async function add() {
+  if (!canManage.value)
+    return
   if (!customerId.value)
     return
   try {
@@ -49,6 +54,8 @@ async function add() {
 }
 
 async function act(fn: () => Promise<unknown>, successKey: string) {
+  if (!canManage.value)
+    return
   try {
     await fn()
     toast.success(t(successKey))
@@ -87,7 +94,7 @@ function statusLabel(status: number) {
           <XInput v-model:value="customerId" />
         </XhFieldControl>
       </XhFieldRoot>
-      <XhButton variant="outline" :disabled="!customerId" @click="add">
+      <XhButton variant="outline" :disabled="!canManage || !customerId" @click="add">
         <XhButtonLabel>{{ t('crm.customerPool.add') }}</XhButtonLabel>
       </XhButton>
       <XhFieldRoot>
@@ -96,7 +103,7 @@ function statusLabel(status: number) {
           <XInput v-model:value="assignUserId" />
         </XhFieldControl>
       </XhFieldRoot>
-      <XhButton variant="outline" @click="act(() => crmCustomerPoolApi.recoverIdle(), 'crm.customerPool.recovered')">
+      <XhButton variant="outline" :disabled="!canManage" @click="act(() => crmCustomerPoolApi.recoverIdle(), 'crm.customerPool.recovered')">
         <XhButtonLabel>{{ t('crm.customerPool.recoverIdle') }}</XhButtonLabel>
       </XhButton>
     </section>
@@ -108,10 +115,10 @@ function statusLabel(status: number) {
       </p>
       <div v-for="entry in available" :key="entry.basicId" class="pool-row">
         <span>{{ entry.customerName }} · {{ statusLabel(entry.status) }} · {{ entry.claimCount }}</span>
-        <XhButton variant="outline" @click="act(() => crmCustomerPoolApi.claim({ entryId: entry.basicId }), 'crm.customerPool.claimed')">
+        <XhButton variant="outline" :disabled="!canManage" @click="act(() => crmCustomerPoolApi.claim({ entryId: entry.basicId }), 'crm.customerPool.claimed')">
           <XhButtonLabel>{{ t('crm.customerPool.claim') }}</XhButtonLabel>
         </XhButton>
-        <XhButton variant="subtle" :disabled="!assignUserId" @click="act(() => crmCustomerPoolApi.assign(entry.basicId, assignUserId), 'crm.customerPool.assigned')">
+        <XhButton variant="subtle" :disabled="!canManage || !assignUserId" @click="act(() => crmCustomerPoolApi.assign(entry.basicId, assignUserId), 'crm.customerPool.assigned')">
           <XhButtonLabel>{{ t('crm.customerPool.assign') }}</XhButtonLabel>
         </XhButton>
       </div>
@@ -124,7 +131,7 @@ function statusLabel(status: number) {
       </p>
       <div v-for="entry in mine" :key="entry.basicId" class="pool-row">
         <span>{{ entry.customerName }} · {{ statusLabel(entry.status) }}</span>
-        <XhButton variant="subtle" @click="act(() => crmCustomerPoolApi.release({ entryId: entry.basicId }), 'crm.customerPool.released')">
+        <XhButton variant="subtle" :disabled="!canManage" @click="act(() => crmCustomerPoolApi.release({ entryId: entry.basicId }), 'crm.customerPool.released')">
           <XhButtonLabel>{{ t('crm.customerPool.release') }}</XhButtonLabel>
         </XhButton>
       </div>

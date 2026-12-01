@@ -72,5 +72,18 @@ public static class PageRegistry
         new("crm_prospecting.convert_lead", "转线索", "crm_prospecting", CrmPermissionCodes.Create, 4),
         // 仪表盘 CRM 数据 widget 的门控按钮：有自动获客读权限的用户在仪表盘看到真实业务数据
         new("crm_prospecting.dashboard_widgets", "仪表盘 CRM 数据", "crm_prospecting", CrmPermissionCodes.Read, 5),
+        // 客户公海：领取/退回/分配为写操作，独立于页面读权限
+        new("crm_customer_pool.execute", "领取与分配", "crm_customer_pool", CrmPermissionCodes.Execute, 1),
+        // 背景调研：生成/审核/导出
+        new("crm_background_research.execute", "生成调研", "crm_background_research", CrmPermissionCodes.Execute, 1),
+        new("crm_background_research.update", "审核机会", "crm_background_research", CrmPermissionCodes.Update, 2),
+        // 邮件草稿：审核通过/驳回
+        new("crm_outreach_draft.update", "草稿审核", "crm_outreach_draft", CrmPermissionCodes.Update, 1),
+        // 培训：题目/试卷/证书为管理写操作
+        new("crm_prospecting_training.create", "题库维护", "crm_prospecting_training", CrmPermissionCodes.Create, 1),
+        new("crm_prospecting_training.execute", "考试与发证", "crm_prospecting_training", CrmPermissionCodes.Execute, 2),
+        // 数据工具：导入/OCR/导出/清除凭证
+        new("crm_prospecting_data.create", "数据导入", "crm_prospecting_data", CrmPermissionCodes.Create, 1),
+        new("crm_prospecting_data.execute", "数据处理", "crm_prospecting_data", CrmPermissionCodes.Execute, 2),
     ];
 }

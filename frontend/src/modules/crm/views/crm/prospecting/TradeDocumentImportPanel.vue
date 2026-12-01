@@ -14,16 +14,21 @@ import {
   XhFileUploadRoot,
   XhFileUploadTrigger,
 } from '@xihan-ui/vue'
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { crmTradeDocumentImportApi } from '@/api/modules/crm/trade-document-import'
 import { XInput, XSelect } from '~/components'
 import { toast } from '~/composables'
+import { usePermission } from '~/hooks'
 import { csvToRows } from './csv-to-rows'
 
 defineOptions({ name: 'CrmTradeDocumentImportPanel' })
 
 const { t } = useI18n()
+const { hasPermission } = usePermission()
+const canImport = computed(() => hasPermission('crm_prospecting_data.create'))
+const canProcess = computed(() => hasPermission('crm_prospecting_data.execute'))
+
 const rowsJson = ref('')
 const salesOrderId = ref('')
 const preview = ref<CrmTradeDocumentPreviewDto | null>(null)
@@ -92,6 +97,8 @@ async function reloadBatches() {
 }
 
 async function runPreview() {
+  if (!canImport.value)
+    return
   try {
     preview.value = await crmTradeDocumentImportApi.preview({
       rowsJson: rowsJson.value,
@@ -104,6 +111,8 @@ async function runPreview() {
 }
 
 async function runImport() {
+  if (!canImport.value)
+    return
   try {
     const result = await crmTradeDocumentImportApi.import({
       rowsJson: rowsJson.value,
@@ -160,6 +169,8 @@ async function loadOrderLines(row: CrmTradeDocumentRowDto) {
 }
 
 async function confirm(row: CrmTradeDocumentRowDto) {
+  if (!canProcess.value)
+    return
   try {
     await crmTradeDocumentImportApi.confirm({
       rowId: row.basicId,
@@ -177,6 +188,8 @@ async function confirm(row: CrmTradeDocumentRowDto) {
 }
 
 async function reject(row: CrmTradeDocumentRowDto) {
+  if (!canProcess.value)
+    return
   try {
     await crmTradeDocumentImportApi.reject({ rowId: row.basicId, reason: rejectReason.value || 'manual reject' })
     await reloadRows()
@@ -224,10 +237,10 @@ async function reject(row: CrmTradeDocumentRowDto) {
       <small>{{ t('crm.prospecting.csvHint') }}</small>
     </XhFieldRoot>
     <div class="ti-actions">
-      <XhButton variant="outline" :disabled="!rowsJson" @click="runPreview">
+      <XhButton variant="outline" :disabled="!rowsJson || !canImport" @click="runPreview">
         <XhButtonLabel>{{ t('crm.prospecting.tradePreview') }}</XhButtonLabel>
       </XhButton>
-      <XhButton variant="outline" :disabled="!rowsJson" @click="runImport">
+      <XhButton variant="outline" :disabled="!rowsJson || !canImport" @click="runImport">
         <XhButtonLabel>{{ t('crm.prospecting.tradeImport') }}</XhButtonLabel>
       </XhButton>
       <XhButton variant="subtle" @click="reloadBatches">
@@ -294,10 +307,10 @@ async function reject(row: CrmTradeDocumentRowDto) {
         <XhButton variant="subtle" :disabled="!salesOrderId" @click="loadOrderLines(row)">
           <XhButtonLabel>{{ t('crm.prospecting.tradeLoadLines') }}</XhButtonLabel>
         </XhButton>
-        <XhButton variant="outline" :disabled="!!row.duplicateReason" @click="confirm(row)">
+        <XhButton variant="outline" :disabled="!!row.duplicateReason || !canProcess" @click="confirm(row)">
           <XhButtonLabel>{{ t('crm.prospecting.tradeConfirm') }}</XhButtonLabel>
         </XhButton>
-        <XhButton variant="subtle" @click="reject(row)">
+        <XhButton variant="subtle" :disabled="!canProcess" @click="reject(row)">
           <XhButtonLabel>{{ t('crm.prospecting.tradeReject') }}</XhButtonLabel>
         </XhButton>
       </div>

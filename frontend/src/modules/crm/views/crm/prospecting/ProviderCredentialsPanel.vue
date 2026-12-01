@@ -1,12 +1,16 @@
 <script setup lang="ts">
 import type { ConfigCreateDto, ConfigListItemDto, ConfigUpdateDto } from '@/api'
 import { XhButton, XhButtonLabel, XhFieldControl, XhFieldLabel, XhFieldRoot } from '@xihan-ui/vue'
-import { onMounted, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { configApi, ConfigDataType, ConfigType, createPageRequest, EnableStatus } from '@/api'
 import { XInput } from '~/components'
 import { toast } from '~/composables'
+import { usePermission } from '~/hooks'
 
 defineOptions({ name: 'CrmProspectingProviderCredentials' })
+
+const { hasPermission } = usePermission()
+const canManage = computed(() => hasPermission('crm_prospecting_data.execute'))
 
 interface ProviderCredential {
   code: string
@@ -75,6 +79,8 @@ async function load() {
 }
 
 async function save(item: ProviderCredential) {
+  if (!canManage.value)
+    return
   if (!item.value.trim()) {
     toast.warning('请先输入 Key；如需清除已保存的 Key，请使用“清除凭证”')
     return
@@ -124,6 +130,8 @@ async function save(item: ProviderCredential) {
 }
 
 async function clear(item: ProviderCredential) {
+  if (!canManage.value)
+    return
   if (!item.record) {
     return
   }
@@ -198,10 +206,10 @@ onMounted(load)
               />
             </XhFieldControl>
           </XhFieldRoot>
-          <XhButton variant="outline" :disabled="saving || !item.value.trim()" @click="save(item)">
+          <XhButton variant="outline" :disabled="!canManage || saving || !item.value.trim()" @click="save(item)">
             <XhButtonLabel>保存</XhButtonLabel>
           </XhButton>
-          <XhButton v-if="item.configured" variant="subtle" tone="danger" :disabled="saving" @click="clear(item)">
+          <XhButton v-if="item.configured" variant="subtle" tone="danger" :disabled="!canManage || saving" @click="clear(item)">
             <XhButtonLabel>清除</XhButtonLabel>
           </XhButton>
         </div>

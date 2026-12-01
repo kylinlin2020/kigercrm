@@ -10,15 +10,19 @@ import {
   XhFieldLabel,
   XhFieldRoot,
 } from '@xihan-ui/vue'
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { crmCustomsExportApi } from '@/api/modules/crm/customs-export'
 import { XInput } from '~/components'
 import { toast } from '~/composables'
+import { usePermission } from '~/hooks'
 
 defineOptions({ name: 'CrmCustomsExportPanel' })
 
 const { t } = useI18n()
+const { hasPermission } = usePermission()
+const canProcess = computed(() => hasPermission('crm_prospecting_data.execute'))
+
 const rowsJson = ref('')
 const industry = ref('')
 const hsPrefix = ref('')
@@ -40,6 +44,8 @@ function payload() {
 }
 
 async function runValidate() {
+  if (!canProcess.value)
+    return
   try {
     validation.value = await crmCustomsExportApi.validate(payload())
   }
@@ -49,6 +55,8 @@ async function runValidate() {
 }
 
 async function runFilter() {
+  if (!canProcess.value)
+    return
   try {
     filtered.value = await crmCustomsExportApi.filter(payload())
   }
@@ -58,6 +66,8 @@ async function runFilter() {
 }
 
 async function runExport() {
+  if (!canProcess.value)
+    return
   try {
     const result = await crmCustomsExportApi.export(payload())
     const blob = new Blob([`\uFEFF${result.csv}`], { type: 'text/csv;charset=utf-8' })
@@ -108,13 +118,13 @@ async function runExport() {
       </XhFieldRoot>
     </div>
     <div class="ce-actions">
-      <XhButton variant="outline" :disabled="!rowsJson" @click="runValidate">
+      <XhButton variant="outline" :disabled="!rowsJson || !canProcess" @click="runValidate">
         <XhButtonLabel>{{ t('crm.prospecting.customsValidate') }}</XhButtonLabel>
       </XhButton>
-      <XhButton variant="outline" :disabled="!rowsJson" @click="runFilter">
+      <XhButton variant="outline" :disabled="!rowsJson || !canProcess" @click="runFilter">
         <XhButtonLabel>{{ t('crm.prospecting.customsFilter') }}</XhButtonLabel>
       </XhButton>
-      <XhButton variant="outline" :disabled="!rowsJson" @click="runExport">
+      <XhButton variant="outline" :disabled="!rowsJson || !canProcess" @click="runExport">
         <XhButtonLabel>{{ t('crm.prospecting.customsExport') }}</XhButtonLabel>
       </XhButton>
     </div>

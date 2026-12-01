@@ -17,10 +17,13 @@ import {
 } from '@/api/modules/crm/exam.types'
 import { XInput, XSelect } from '~/components'
 import { toast } from '~/composables'
+import { usePermission } from '~/hooks'
 
 defineOptions({ name: 'CrmExamPanel' })
 
 const { t } = useI18n()
+const { hasPermission } = usePermission()
+const canManage = computed(() => hasPermission('crm_prospecting_training.create'))
 
 const questions = ref<CrmExamCandidateQuestionDto[]>([])
 const papers = ref<CrmExamPaperDto[]>([])
@@ -63,6 +66,8 @@ async function reload() {
 }
 
 async function addQuestion() {
+  if (!canManage.value)
+    return
   try {
     await crmExamApi.createQuestion({
       prompt: newQuestion.value.prompt,
@@ -84,6 +89,8 @@ async function addQuestion() {
 }
 
 async function addPaper() {
+  if (!canManage.value)
+    return
   try {
     await crmExamApi.createPaper({
       name: newPaper.value.name,
@@ -107,6 +114,8 @@ async function addPaper() {
 }
 
 async function publish(paperId: string) {
+  if (!canManage.value)
+    return
   try {
     await crmExamApi.publishPaper(paperId)
     await reload()
@@ -204,7 +213,7 @@ async function submit() {
             <XInput v-model:value="newQuestion.points" inputmode="numeric" />
           </XhFieldControl>
         </XhFieldRoot>
-        <XhButton variant="outline" :disabled="!newQuestion.prompt" @click="addQuestion">
+        <XhButton variant="outline" :disabled="!canManage || !newQuestion.prompt" @click="addQuestion">
           <XhButtonLabel>{{ t('crm.prospecting.examAddQuestion') }}</XhButtonLabel>
         </XhButton>
         <ul>
@@ -262,14 +271,14 @@ async function submit() {
             <XInput v-model:value="newPaper.maxAttempts" inputmode="numeric" />
           </XhFieldControl>
         </XhFieldRoot>
-        <XhButton variant="outline" :disabled="!newPaper.name" @click="addPaper">
+        <XhButton variant="outline" :disabled="!canManage || !newPaper.name" @click="addPaper">
           <XhButtonLabel>{{ t('crm.prospecting.examCreatePaper') }}</XhButtonLabel>
         </XhButton>
         <ul>
           <li v-for="paper in papers" :key="paper.basicId">
             {{ paper.name }} · {{ paper.questionCount }} · {{ paper.totalScore }} · {{ statusLabel(paper.status) }}
             <small v-if="paper.selectionRules.length">{{ paper.selectionRules.map(rule => `${rule.category}:${rule.count}`).join(' ') }}{{ paper.randomizeSelection ? ` · ${t('crm.prospecting.examSeed')}:${paper.selectionSeed}` : '' }}</small>
-            <XhButton v-if="paper.status === 0" variant="outline" @click="publish(paper.basicId)">
+            <XhButton v-if="paper.status === 0" variant="outline" :disabled="!canManage" @click="publish(paper.basicId)">
               <XhButtonLabel>{{ t('crm.prospecting.examPublish') }}</XhButtonLabel>
             </XhButton>
             <XhButton v-if="paper.status === 1" variant="outline" @click="start(paper.basicId)">

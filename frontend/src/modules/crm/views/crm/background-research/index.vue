@@ -16,10 +16,14 @@ import { CrmMarketOpportunityStatus, CrmResearchSource } from '@/api/modules/crm
 import { crmCustomerApi } from '@/api/modules/crm/customer'
 import { XInput, XSelect } from '~/components'
 import { toast } from '~/composables'
+import { usePermission } from '~/hooks'
 
 defineOptions({ name: 'CrmBackgroundResearchPage' })
 
 const { t } = useI18n()
+const { hasPermission } = usePermission()
+const canExecute = computed(() => hasPermission('crm_background_research.execute'))
+const canReview = computed(() => hasPermission('crm_background_research.update'))
 const customerId = ref('')
 const customerSearch = ref('')
 const customerOptions = ref<CrmCustomerListItemDto[]>([])
@@ -74,6 +78,8 @@ function opportunityStatusLabel(status: CrmMarketOpportunityStatus) {
 }
 
 async function exportReport(format: string) {
+  if (!canExecute.value)
+    return
   if (!customerId.value)
     return
   try {
@@ -104,6 +110,8 @@ async function loadHistory() {
 }
 
 async function generate() {
+  if (!canExecute.value)
+    return
   if (!customerId.value)
     return
   working.value = true
@@ -134,6 +142,8 @@ async function loadCurrent() {
 }
 
 async function review(opportunityId: string, status: CrmMarketOpportunityStatus) {
+  if (!canReview.value)
+    return
   try {
     const updated = await crmBackgroundResearchApi.review({ opportunityId, status })
     if (detail.value) {
@@ -183,7 +193,7 @@ async function review(opportunityId: string, status: CrmMarketOpportunityStatus)
           />
         </XhFieldControl>
       </XhFieldRoot>
-      <XhButton variant="outline" :disabled="!customerId || working" @click="generate">
+      <XhButton variant="outline" :disabled="!canExecute || !customerId || working" @click="generate">
         <XhButtonLabel>{{ t('crm.backgroundResearch.generate') }}</XhButtonLabel>
       </XhButton>
       <XhButton variant="subtle" :disabled="!customerId" @click="loadCurrent">
@@ -200,10 +210,10 @@ async function review(opportunityId: string, status: CrmMarketOpportunityStatus)
           {{ t('crm.backgroundResearch.opportunityCount') }} {{ detail.report.opportunityCount }}
         </p>
         <div class="research-actions">
-          <XhButton variant="subtle" @click="exportReport('markdown')">
+          <XhButton variant="subtle" :disabled="!canExecute" @click="exportReport('markdown')">
             <XhButtonLabel>{{ t('crm.backgroundResearch.exportMarkdown') }}</XhButtonLabel>
           </XhButton>
-          <XhButton variant="subtle" @click="exportReport('json')">
+          <XhButton variant="subtle" :disabled="!canExecute" @click="exportReport('json')">
             <XhButtonLabel>{{ t('crm.backgroundResearch.exportJson') }}</XhButtonLabel>
           </XhButton>
         </div>
@@ -231,10 +241,10 @@ async function review(opportunityId: string, status: CrmMarketOpportunityStatus)
           <span class="research-score">{{ item.priorityScore }}</span>
           <span>{{ opportunityStatusLabel(item.status) }}</span>
           <template v-if="item.status === CrmMarketOpportunityStatus.Proposed">
-            <XhButton variant="outline" @click="review(item.basicId, CrmMarketOpportunityStatus.Confirmed)">
+            <XhButton variant="outline" :disabled="!canReview" @click="review(item.basicId, CrmMarketOpportunityStatus.Confirmed)">
               <XhButtonLabel>{{ t('crm.backgroundResearch.confirm') }}</XhButtonLabel>
             </XhButton>
-            <XhButton variant="subtle" @click="review(item.basicId, CrmMarketOpportunityStatus.Dismissed)">
+            <XhButton variant="subtle" :disabled="!canReview" @click="review(item.basicId, CrmMarketOpportunityStatus.Dismissed)">
               <XhButtonLabel>{{ t('crm.backgroundResearch.dismiss') }}</XhButtonLabel>
             </XhButton>
           </template>

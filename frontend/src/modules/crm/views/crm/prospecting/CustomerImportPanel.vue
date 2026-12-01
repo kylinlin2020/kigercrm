@@ -10,7 +10,7 @@ import {
   XhFileUploadRoot,
   XhFileUploadTrigger,
 } from '@xihan-ui/vue'
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { crmCustomerImportApi } from '@/api/modules/crm/customer-import'
 import {
@@ -19,11 +19,15 @@ import {
 } from '@/api/modules/crm/customer-import.types'
 import { XInput, XSelect } from '~/components'
 import { toast } from '~/composables'
+import { usePermission } from '~/hooks'
 import { csvToRows, suggestCustomerMapping } from './csv-to-rows'
 
 defineOptions({ name: 'CrmCustomerImportPanel' })
 
 const { t } = useI18n()
+const { hasPermission } = usePermission()
+const canImport = computed(() => hasPermission('crm_prospecting_data.create'))
+
 const rowsJson = ref('')
 const fileName = ref('customers.json')
 const mapping = ref<Array<{ source: string, target: string }>>([
@@ -68,6 +72,8 @@ async function loadCsv(details: { files: File[] }) {
 }
 
 async function runPreview() {
+  if (!canImport.value)
+    return
   try {
     preview.value = await crmCustomerImportApi.preview(payload())
     result.value = null
@@ -78,6 +84,8 @@ async function runPreview() {
 }
 
 async function runImport() {
+  if (!canImport.value)
+    return
   try {
     result.value = await crmCustomerImportApi.import(payload())
     toast.success(t('crm.prospecting.customerImportDone', { count: result.value.created }))
@@ -166,10 +174,10 @@ function removeMapping(index: number) {
       {{ csvNotice }}
     </p>
     <div class="ci-actions">
-      <XhButton variant="outline" :disabled="!rowsJson" @click="runPreview">
+      <XhButton variant="outline" :disabled="!rowsJson || !canImport" @click="runPreview">
         <XhButtonLabel>{{ t('crm.prospecting.customerImportPreview') }}</XhButtonLabel>
       </XhButton>
-      <XhButton variant="outline" :disabled="!rowsJson" @click="runImport">
+      <XhButton variant="outline" :disabled="!rowsJson || !canImport" @click="runImport">
         <XhButtonLabel>{{ t('crm.prospecting.customerImportRun') }}</XhButtonLabel>
       </XhButton>
     </div>
